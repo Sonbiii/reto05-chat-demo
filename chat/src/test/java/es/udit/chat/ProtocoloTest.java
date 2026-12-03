@@ -75,4 +75,12 @@ class ProtocoloTest {
         assertEquals("ERROR", Protocolo.leerEvento(json));
         assertEquals(true, json.contains("NO_PARTICIPANTE"));
     }
-}
+
+    @Test
+    void elUnidoDelServidorLlevaSuEventoYLaConversacion() throws Exception {
+        String json = Protocolo.unidoJson("con-general");
+
+        assertEquals("UNIDO", Protocolo.leerEvento(json));
+        assertEquals(true, json.contains("\"conversacionId\":\"con-general\""));
+    }
+}

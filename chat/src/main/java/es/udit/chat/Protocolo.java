@@ -18,12 +18,14 @@ public final class Protocolo {
     public static final String ENVIAR = "ENVIAR";
     public static final String MENSAJE = "MENSAJE";
     public static final String ERROR = "ERROR";
+    // Reto: confirma al cliente que ha entrado en la conversación (diseño, apartado 4.2).
+    public static final String UNIDO = "UNIDO";
 
     // --- Códigos de error (los mismos que en docs/diseno-chat.md, apartado 4.4) ---
     public static final String FORMATO_INVALIDO = "FORMATO_INVALIDO";
     public static final String MENSAJE_INVALIDO = "MENSAJE_INVALIDO";
-    //**** Añade esta constante debajo de MENSAJE_INVALIDO: ****
     public static final String NO_PARTICIPANTE = "NO_PARTICIPANTE";
+    public static final String ERROR_INTERNO = "ERROR_INTERNO";
 
     /** Longitud máxima del texto de un mensaje, según el diseño. */
     public static final int MAX_TEXTO = 1000;
@@ -109,6 +111,14 @@ public final class Protocolo {
         return GSON.toJson(objeto);
     }
 
+    /** Construye {"evento":"UNIDO","conversacionId":"..."} listo para enviar. */
+    public static String unidoJson(String conversacionId) {
+        JsonObject objeto = new JsonObject();
+        objeto.addProperty("evento", UNIDO);
+        objeto.addProperty("conversacionId", conversacionId);
+        return GSON.toJson(objeto);
+    }
+
     /** Construye {"evento":"ERROR","codigo":"...","mensaje":"..."} listo para enviar. */
     public static String errorJson(String codigo, String mensaje) {
         JsonObject objeto = new JsonObject();
@@ -138,4 +148,4 @@ public final class Protocolo {
     private static boolean estaVacio(String texto) {
         return texto == null || texto.isBlank();
     }
-}
+}

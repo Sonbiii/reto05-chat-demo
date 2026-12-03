@@ -37,6 +37,12 @@ public class SesionCliente implements CanalCliente {
         } catch (ProtocoloException e) {
             // Si el mensaje es inválido, se lo decimos SOLO a quien lo envió.
             enviar(Protocolo.errorJson(e.getCodigo(), e.getMessage()));
+        } catch (RuntimeException e) {
+            // Fallo inesperado (por ejemplo, la base de datos no responde):
+            // avisamos al cliente y la conexión sigue abierta.
+            System.err.println("Error interno atendiendo a " + usuarioId + ": "
+                    + e.getClass().getSimpleName());
+            enviar(Protocolo.errorJson(Protocolo.ERROR_INTERNO, "Error interno del servidor"));
         }
     }
 
@@ -45,6 +51,18 @@ public class SesionCliente implements CanalCliente {
         usuarioId = unirse.usuarioId();
         gestor.unir(unirse.conversacionId(), this);
         System.out.println(usuarioId + " se unió a " + unirse.conversacionId());
+
+        // Reto: confirmamos la entrada SOLO a este cliente.
+        enviar(Protocolo.unidoJson(unirse.conversacionId()));
+
+        // Paso 7: le mandamos los mensajes guardados, con el mismo evento MENSAJE
+        // que los nuevos. Así el cliente no necesita saber si es historial o no.
+        // Nos unimos ANTES de leer el historial: si alguien escribe justo en ese
+        // instante, como mucho nos llega dos veces (el cliente lo ignora por su id),
+        // pero nunca se pierde.
+        for (Mensaje antiguo : gestor.historial(unirse.conversacionId())) {
+            enviar(Protocolo.mensajeJson(antiguo));
+        }
     }
 
     private void manejarEnviar(String linea) throws ProtocoloException {
@@ -66,4 +84,4 @@ public class SesionCliente implements CanalCliente {
     public synchronized void enviar(String json) {
         envio.accept(json);
     }
-}
+}
