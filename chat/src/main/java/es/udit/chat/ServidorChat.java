@@ -12,10 +12,11 @@ public class ServidorChat {
 
     private final int puerto;
     // UN solo gestor, COMPARTIDO por todos los hilos.
-    private final GestorConversaciones gestor = new GestorConversaciones();
+    private final GestorConversaciones gestor;
 
-    public ServidorChat(int puerto) {
+    public ServidorChat(int puerto, GestorConversaciones gestor) {
         this.puerto = puerto;
+        this.gestor = gestor;
     }
 
     public void iniciar() throws IOException {
@@ -44,6 +45,8 @@ public class ServidorChat {
         if (args.length > 0) {
             puerto = Integer.parseInt(args[0]);
         }
-        new ServidorChat(puerto).iniciar();
+        // MongoDB si hay MONGODB_URI (en el .env o en el entorno); si no, en memoria.
+        GestorConversaciones gestor = new GestorConversaciones(Configuracion.crearRepositorio());
+        new ServidorChat(puerto, gestor).iniciar();
     }
-}
+}

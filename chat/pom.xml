@@ -28,7 +28,7 @@
       <scope>test</scope>
     </dependency>
 
-        <!-- Servidor WebSocket sencillo para Java -->
+    <!-- Servidor WebSocket sencillo para Java -->
     <dependency>
       <groupId>org.java-websocket</groupId>
       <artifactId>Java-WebSocket</artifactId>
@@ -41,7 +41,12 @@
       <version>2.0.13</version>
       <scope>runtime</scope>
     </dependency>
-    
+    <!-- Driver oficial de MongoDB (versión síncrona: cada llamada espera la respuesta) -->
+    <dependency>
+      <groupId>org.mongodb</groupId>
+      <artifactId>mongodb-driver-sync</artifactId>
+      <version>5.2.0</version>
+    </dependency>
   </dependencies>
 
   <build>
@@ -53,4 +58,4 @@
       </plugin>
     </plugins>
   </build>
-</project>
+</project>

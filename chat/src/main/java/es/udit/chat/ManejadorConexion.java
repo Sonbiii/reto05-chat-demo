@@ -40,8 +40,8 @@ public class ManejadorConexion implements Runnable {
             while ((linea = entrada.readLine()) != null) {
                 sesion.procesar(linea);
             }
-        } catch (IOException e) {
-            // Conexión caída de golpe: no es un fallo del servidor.
+        } catch (IOException | RuntimeException e) {
+            // Conexión caída de golpe (al leer o al escribir): no es un fallo del servidor.
         } finally {
             gestor.salirDeTodas(sesion);
             cerrar();
@@ -65,4 +65,4 @@ public class ManejadorConexion implements Runnable {
             // Ya estaba cerrado.
         }
     }
-}
+}

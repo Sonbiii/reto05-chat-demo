@@ -1,6 +1,7 @@
 package es.udit.chat;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,7 +22,22 @@ public class GestorConversaciones {
 
     // Contador para los id de los mensajes. AtomicLong garantiza que dos
     // hilos nunca obtienen el mismo número, sin necesidad de bloquear nada.
-    private final AtomicLong contadorMensajes = new AtomicLong();
+    // Empieza en la hora actual (en milisegundos) y no en 0: así, al reiniciar
+    // el servidor, los id nuevos no repiten los que ya están guardados en MongoDB.
+    private final AtomicLong contadorMensajes = new AtomicLong(System.currentTimeMillis());
+
+    // Dónde se guardan los mensajes (memoria o MongoDB).
+    private final RepositorioMensajes repositorio;
+
+    /** Gestor que guarda los mensajes solo en memoria (lo usan las pruebas). */
+    public GestorConversaciones() {
+        this(new MemoriaRepositorioMensajes());
+    }
+
+    /** Gestor que guarda los mensajes en el repositorio indicado (por ejemplo, MongoDB). */
+    public GestorConversaciones(RepositorioMensajes repositorio) {
+        this.repositorio = repositorio;
+    }
 
     /** Añade un cliente a una conversación (la crea si no existía). */
     public void unir(String conversacionId, CanalCliente canal) {
@@ -47,6 +63,11 @@ public class GestorConversaciones {
         }
     }
 
+    /** Últimos mensajes guardados de una conversación (para enviarlos al entrar). */
+    public List<Mensaje> historial(String conversacionId) {
+        return repositorio.historial(conversacionId);
+    }
+
     /** ¿Está este cliente en la conversación? Sirve para el error NO_PARTICIPANTE. */
     public boolean estaUnido(String conversacionId, CanalCliente canal) {
         Set<CanalCliente> unidos = conversaciones.get(conversacionId);
@@ -65,11 +86,20 @@ public class GestorConversaciones {
     public Mensaje publicar(String conversacionId, String emisorId, String texto) {
         long numero = contadorMensajes.incrementAndGet();
         Mensaje mensaje = new Mensaje(
-                String.format("msg-%06d", numero), // msg-000001, msg-000002...
+                "msg-" + numero, // msg-1796321403246, msg-1796321403247...
                 conversacionId,
                 emisorId,
                 texto,
                 Instant.now().toString()); // fecha UTC en formato ISO 8601
+
+        // Primero lo guardamos, para que quien entre después lo vea en el historial.
+        try {
+            repositorio.guardar(mensaje);
+        } catch (RuntimeException e) {
+            // Si la base de datos falla, el chat en directo sigue funcionando.
+            System.err.println("No se pudo guardar el mensaje " + mensaje.id() + ": "
+                    + e.getClass().getSimpleName());
+        }
 
         // Convertimos a JSON UNA sola vez y se lo mandamos a todos.
         String json = Protocolo.mensajeJson(mensaje);
@@ -89,4 +119,4 @@ public class GestorConversaciones {
         }
         return mensaje;
     }
-}
+}
