@@ -1,0 +1,4 @@
+# No se copian a la imagen: lo compilado en local ni los secretos.
+target/
+.env
+.env.*
