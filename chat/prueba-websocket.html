@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UDIT Chat · prueba WebSocket</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; color: #1f2328; }
+  h1 { font-size: 1.3rem; }
+  fieldset { border: 1px solid #d0d7de; border-radius: 8px; margin-bottom: 12px; }
+  label { margin-right: 12px; }
+  input { padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 6px; }
+  button { padding: 6px 14px; border: 0; border-radius: 6px; background: #0969da; color: #fff; cursor: pointer; }
+  button:disabled { background: #8c959f; cursor: default; }
+  #estado { font-size: .9rem; color: #57606a; }
+  #mensajes { list-style: none; padding: 8px; margin: 0 0 12px; height: 360px; overflow-y: auto;
+              border: 1px solid #d0d7de; border-radius: 8px; background: #f6f8fa; }
+  #mensajes li { padding: 4px 0; }
+  .hora { color: #57606a; font-size: .8rem; margin-right: 6px; }
+  .emisor { font-weight: 600; margin-right: 6px; }
+  .sistema { color: #1a7f37; font-style: italic; }
+  .error { color: #cf222e; }
+  #formEnviar { display: flex; gap: 8px; }
+  #texto { flex: 1; }
+</style>
+</head>
+<body>
+<h1>UDIT Chat · prueba WebSocket</h1>
+
+<fieldset>
+  <legend>Conexión</legend>
+  <label>Servidor <input id="url" value="ws://localhost:8080" size="26"></label>
+  <label>Nombre <input id="nombre" value="ana" size="10"></label>
+  <label>Conversación <input id="conversacion" value="con-general" size="12"></label>
+  <button id="conectar">Conectar</button>
+  <div id="estado">Desconectado</div>
+</fieldset>
+
+<ul id="mensajes"></ul>
+
+<form id="formEnviar">
+  <input id="texto" placeholder="Escribe un mensaje y pulsa Intro" maxlength="1000" disabled>
+  <button id="enviar" disabled>Enviar</button>
+</form>
+
+<script>
+  // Este archivo hace en pequeño lo que hará la app Flutter:
+  // abrir el WebSocket, enviar UNIRSE y ENVIAR, y mostrar lo que llega.
+  const lista = document.getElementById('mensajes');
+  const estado = document.getElementById('estado');
+  const botonConectar = document.getElementById('conectar');
+  const cajaTexto = document.getElementById('texto');
+  const botonEnviar = document.getElementById('enviar');
+
+  let socket = null;
+  let conversacionActual = null;
+  // Ids ya mostrados: si un mensaje llega dos veces (historial + directo), se pinta una sola.
+  const yaMostrados = new Set();
+
+  // Reto: mostrar la hora de cada mensaje. enviadoEn viene en UTC (ISO 8601)
+  // y el navegador lo pasa a la hora local.
+  function hora(iso) {
+    const fecha = new Date(iso);
+    return isNaN(fecha) ? '' : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // textContent (y no innerHTML) para que nadie pueda colar HTML en un mensaje.
+  function añadir(clase, partes) {
+    const li = document.createElement('li');
+    if (clase) li.className = clase;
+    for (const [claseParte, texto] of partes) {
+      const span = document.createElement('span');
+      if (claseParte) span.className = claseParte;
+      span.textContent = texto;
+      li.appendChild(span);
+    }
+    lista.appendChild(li);
+    lista.scrollTop = lista.scrollHeight;
+  }
+
+  function ponerConectado(conectado) {
+    cajaTexto.disabled = !conectado;
+    botonEnviar.disabled = !conectado;
+    botonConectar.textContent = conectado ? 'Desconectar' : 'Conectar';
+  }
+
+  botonConectar.addEventListener('click', () => {
+    if (socket) {           // ya conectado: el botón sirve para desconectar
+      socket.close();
+      return;
+    }
+    const url = document.getElementById('url').value.trim();
+    const nombre = document.getElementById('nombre').value.trim();
+    conversacionActual = document.getElementById('conversacion').value.trim();
+    if (!url || !nombre || !conversacionActual) {
+      estado.textContent = 'Rellena servidor, nombre y conversación';
+      return;
+    }
+
+    estado.textContent = 'Conectando a ' + url + '...';
+    lista.innerHTML = '';
+    yaMostrados.clear();
+    socket = new WebSocket(url);
+
+    socket.onopen = () => {
+      estado.textContent = 'Conectado como ' + nombre;
+      ponerConectado(true);
+      // Lo primero siempre es UNIRSE: sin esto el servidor responde NO_PARTICIPANTE.
+      socket.send(JSON.stringify({ evento: 'UNIRSE', conversacionId: conversacionActual, usuarioId: nombre }));
+      cajaTexto.focus();
+    };
+
+    socket.onmessage = (e) => {
+      const datos = JSON.parse(e.data);
+      if (datos.evento === 'MENSAJE') {
+        const m = datos.mensaje;
+        if (yaMostrados.has(m.id)) return;
+        yaMostrados.add(m.id);
+        añadir('', [['hora', hora(m.enviadoEn)], ['emisor', m.emisorId + ':'], ['', m.texto]]);
+      } else if (datos.evento === 'UNIDO') {
+        añadir('sistema', [['', 'Has entrado en ' + datos.conversacionId]]);
+      } else if (datos.evento === 'ERROR') {
+        añadir('error', [['', datos.codigo + ': ' + datos.mensaje]]);
+      }
+    };
+
+    socket.onclose = () => {
+      estado.textContent = 'Desconectado';
+      ponerConectado(false);
+      socket = null;
+    };
+
+    socket.onerror = () => {
+      estado.textContent = 'No se pudo conectar. ¿Está arrancado ServidorWebSocket? ¿Abriste esta página desde http://localhost:5500?';
+    };
+  });
+
+  document.getElementById('formEnviar').addEventListener('submit', (e) => {
+    e.preventDefault(); // que el formulario no recargue la página
+    const texto = cajaTexto.value;
+    if (!socket || texto.trim() === '') return;
+    socket.send(JSON.stringify({ evento: 'ENVIAR', conversacionId: conversacionActual, texto }));
+    cajaTexto.value = '';
+  });
+</script>
+</body>
+</html>
