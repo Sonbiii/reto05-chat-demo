@@ -65,6 +65,17 @@ public final class Configuracion {
     }
 
     /**
+     * Quita del texto cualquier cadena de conexión (mongodb://... o mongodb+srv://...)
+     * para que la contraseña nunca acabe en los logs.
+     */
+    static String sinSecretos(String texto) {
+        if (texto == null) {
+            return "(sin detalle)";
+        }
+        return texto.replaceAll("mongodb(\\+srv)?://\\S+", "<cadena de conexión oculta>");
+    }
+
+    /**
      * Elige dónde guardar los mensajes: MongoDB si hay MONGODB_URI y conecta;
      * si no, en memoria (el chat funciona igual, pero sin historial tras reiniciar).
      * Nunca se imprime la URI: lleva la contraseña.
@@ -84,9 +95,9 @@ public final class Configuracion {
             System.out.println("Mensajes guardados en MongoDB (base de datos " + baseDatos + ")");
             return mongo;
         } catch (RuntimeException e) {
-            // Mostramos solo el tipo de error, no el mensaje: podría incluir la URI.
             System.err.println("No se pudo conectar con MongoDB (" + e.getClass().getSimpleName()
                     + "): el servidor funciona solo en memoria");
+            System.err.println("Causa: " + sinSecretos(e.getMessage()));
             return new MemoriaRepositorioMensajes();
         }
     }

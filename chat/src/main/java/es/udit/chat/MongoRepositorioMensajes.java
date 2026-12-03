@@ -35,8 +35,9 @@ public class MongoRepositorioMensajes implements RepositorioMensajes {
     public MongoRepositorioMensajes(String uri, String nombreBaseDatos) {
         MongoClientSettings ajustes = MongoClientSettings.builder()
                 .applyConnectionString(new ConnectionString(uri))
-                // Si Mongo no responde, mejor saberlo en 5 s que en 30 (el valor por defecto).
-                .applyToClusterSettings(c -> c.serverSelectionTimeout(5, TimeUnit.SECONDS))
+                // Hasta 30 s para encontrar el servidor: en la nube (Render) la primera
+                // conexión cifrada con Atlas puede tardar bastante al arrancar en frío.
+                .applyToClusterSettings(c -> c.serverSelectionTimeout(30, TimeUnit.SECONDS))
                 .build();
         this.cliente = MongoClients.create(ajustes);
         try {

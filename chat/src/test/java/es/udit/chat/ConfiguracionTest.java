@@ -31,4 +31,13 @@ class ConfiguracionTest {
             Files.deleteIfExists(archivo);
         }
     }
+
+    @Test
+    void losMensajesDeErrorNuncaMuestranLaCadenaDeConexion() {
+        String texto = Configuracion.sinSecretos(
+                "Fallo con mongodb+srv://usuario:secreto@cluster0.abc.mongodb.net/?w=majority al conectar");
+
+        assertEquals(false, texto.contains("secreto"));
+        assertEquals("Fallo con <cadena de conexión oculta> al conectar", texto);
+    }
 }
