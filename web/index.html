@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3f51b5">
+<title>UDIT Chat</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5fb; color: #1f2328;
+         display: flex; flex-direction: column; }
+  header { background: #3f51b5; color: #fff; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
+  header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+  #estado { font-size: .8rem; opacity: .9; margin-top: 2px; }
+  main { flex: 1; overflow-y: auto; padding: 12px; }
+  #entrada { max-width: 420px; margin: 24px auto; display: flex; flex-direction: column; gap: 12px; }
+  label { font-size: .85rem; color: #57606a; display: flex; flex-direction: column; gap: 4px; }
+  input { font-size: 1rem; padding: 10px 12px; border: 1px solid #c9ccd6; border-radius: 8px; background: #fff; }
+  button { font-size: 1rem; padding: 10px 16px; border: 0; border-radius: 8px; background: #3f51b5; color: #fff; }
+  button:disabled { background: #9aa0b5; }
+  .aviso { color: #cf222e; font-size: .9rem; min-height: 1.2em; }
+  #mensajes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .burbuja { max-width: 80%; padding: 8px 12px; border-radius: 12px; background: #e3e6f5; align-self: flex-start;
+             word-wrap: break-word; overflow-wrap: anywhere; }
+  .burbuja.mia { background: #c5cae9; align-self: flex-end; }
+  .emisor { font-weight: 600; font-size: .85rem; display: block; }
+  .hora { font-size: .7rem; color: #57606a; display: block; text-align: right; margin-top: 2px; }
+  .sistema { align-self: center; font-size: .8rem; color: #1a7f37; font-style: italic; }
+  .error { align-self: center; font-size: .8rem; color: #cf222e; }
+  #barra { display: none; gap: 8px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom));
+           background: #fff; border-top: 1px solid #dfe2ea; }
+  #barra input { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">UDIT Chat</h1>
+  <div id="estado">Escribe tu nombre para entrar</div>
+</header>
+
+<main id="zona">
+  <form id="entrada">
+    <label>Tu nombre <input id="nombre" maxlength="40" autocomplete="nickname" required></label>
+    <label>Conversación <input id="conversacion" value="con-general" maxlength="60" required></label>
+    <button id="entrar">Entrar</button>
+    <div class="aviso" id="aviso"></div>
+  </form>
+  <ul id="mensajes"></ul>
+</main>
+
+<form id="barra">
+  <input id="texto" placeholder="Escribe un mensaje" maxlength="1000" autocomplete="off" enterkeyhint="send">
+  <button id="enviar">Enviar</button>
+</form>
+
+<script>
+  // Versión web del chat: hace lo mismo que la app Flutter, pero en el navegador del móvil.
+  // Se conecta al servidor Java de Render, que es quien guarda en MongoDB.
+  const SERVIDOR = 'wss://udit-chat-nolan.onrender.com';
+
+  const $ = (id) => document.getElementById(id);
+  const lista = $('mensajes');
+  let socket = null;
+  let nombre = '';
+  let conversacion = '';
+  const yaMostrados = new Set(); // ids ya pintados (historial + directo no se repiten)
+
+  // Recordamos el nombre en este navegador (si el navegador lo permite).
+  try { $('nombre').value = localStorage.getItem('udit-chat-nombre') || ''; } catch (e) {}
+
+  function hora(iso) {
+    const f = new Date(iso);
+    return isNaN(f) ? '' : f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // textContent y no innerHTML: nadie puede colar HTML en un mensaje.
+  function linea(clase, texto) {
+    const li = document.createElement('li');
+    li.className = clase;
+    li.textContent = texto;
+    lista.appendChild(li);
+    bajar();
+  }
+
+  function burbuja(m) {
+    const li = document.createElement('li');
+    li.className = 'burbuja' + (m.emisorId === nombre ? ' mia' : '');
+    if (m.emisorId !== nombre) {
+      const e = document.createElement('span');
+      e.className = 'emisor';
+      e.textContent = m.emisorId;
+      li.appendChild(e);
+    }
+    li.appendChild(document.createTextNode(m.texto));
+    const h = document.createElement('span');
+    h.className = 'hora';
+    h.textContent = hora(m.enviadoEn);
+    li.appendChild(h);
+    lista.appendChild(li);
+    bajar();
+  }
+
+  function bajar() { $('zona').scrollTop = $('zona').scrollHeight; }
+
+  function conectar() {
+    $('estado').textContent = 'Conectando... (si el servidor dormía, puede tardar hasta un minuto)';
+    $('enviar').disabled = true;
+    socket = new WebSocket(SERVIDOR);
+
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ evento: 'UNIRSE', conversacionId: conversacion, usuarioId: nombre }));
+      $('estado').textContent = 'Conectado como ' + nombre;
+      $('enviar').disabled = false;
+      $('texto').focus();
+    };
+
+    socket.onmessage = (e) => {
+      let datos;
+      try { datos = JSON.parse(e.data); } catch (err) { return; }
+      if (datos.evento === 'MENSAJE' && datos.mensaje) {
+        if (yaMostrados.has(datos.mensaje.id)) return;
+        yaMostrados.add(datos.mensaje.id);
+        burbuja(datos.mensaje);
+      } else if (datos.evento === 'UNIDO') {
+        linea('sistema', 'Has entrado en ' + datos.conversacionId);
+      } else if (datos.evento === 'ERROR') {
+        linea('error', datos.codigo + ': ' + datos.mensaje);
+      }
+    };
+
+    socket.onclose = () => {
+      socket = null;
+      $('enviar').disabled = true;
+      $('estado').textContent = 'Desconectado. Toca aquí para reconectar.';
+    };
+  }
+
+  $('estado').addEventListener('click', () => { if (!socket && nombre) conectar(); });
+
+  $('entrada').addEventListener('submit', (e) => {
+    e.preventDefault();
+    nombre = $('nombre').value.trim();
+    conversacion = $('conversacion').value.trim();
+    if (!nombre || !conversacion) { $('aviso').textContent = 'Rellena nombre y conversación'; return; }
+    try { localStorage.setItem('udit-chat-nombre', nombre); } catch (err) {}
+    $('entrada').style.display = 'none';
+    $('barra').style.display = 'flex';
+    $('titulo').textContent = conversacion;
+    conectar();
+  });
+
+  $('barra').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const texto = $('texto').value;
+    if (!socket || socket.readyState !== WebSocket.OPEN || texto.trim() === '') return;
+    socket.send(JSON.stringify({ evento: 'ENVIAR', conversacionId: conversacion, texto }));
+    $('texto').value = '';
+  });
+</script>
+</body>
+</html>
