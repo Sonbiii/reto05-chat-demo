@@ -2,60 +2,213 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3f51b5">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1f3b33">
 <title>UDIT Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
+  /* Pizarra (cabecera), cuaderno cuadriculado (fondo) y tiza amarilla (mis mensajes). */
+  :root {
+    --pizarra: #1f3b33;
+    --pizarra-2: #2c5145;
+    --tiza: #f4e07a;
+    --tiza-texto: #3b3410;
+    --papel: #f2f5f3;
+    --cuadricula: #dfe7e2;
+    --tinta: #1d2522;
+    --tinta-suave: #5d6b65;
+    --burbuja: #ffffff;
+    --borde: #d3ddd7;
+    --ok: #3fbf7f;
+    --espera: #e8b13c;
+    --off: #9aa7a1;
+    --error: #c2412d;
+    --titulos: "Bricolage Grotesque", system-ui, sans-serif;
+    --texto: "Atkinson Hyperlegible", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --papel: #141c19; --cuadricula: #1c2723; --tinta: #e6ede9; --tinta-suave: #98a8a1;
+      --burbuja: #1f2a26; --borde: #2c3a35; --pizarra: #10231d; --pizarra-2: #1b3a30;
+    }
+  }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f5fb; color: #1f2328;
-         display: flex; flex-direction: column; }
-  header { background: #3f51b5; color: #fff; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); }
-  header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-  #estado { font-size: .8rem; opacity: .9; margin-top: 2px; }
-  main { flex: 1; overflow-y: auto; padding: 12px; }
-  #entrada { max-width: 420px; margin: 24px auto; display: flex; flex-direction: column; gap: 12px; }
-  label { font-size: .85rem; color: #57606a; display: flex; flex-direction: column; gap: 4px; }
-  input { font-size: 1rem; padding: 10px 12px; border: 1px solid #c9ccd6; border-radius: 8px; background: #fff; }
-  button { font-size: 1rem; padding: 10px 16px; border: 0; border-radius: 8px; background: #3f51b5; color: #fff; }
-  button:disabled { background: #9aa0b5; }
-  .aviso { color: #cf222e; font-size: .9rem; min-height: 1.2em; }
-  #mensajes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .burbuja { max-width: 80%; padding: 8px 12px; border-radius: 12px; background: #e3e6f5; align-self: flex-start;
-             word-wrap: break-word; overflow-wrap: anywhere; }
-  .burbuja.mia { background: #c5cae9; align-self: flex-end; }
-  .emisor { font-weight: 600; font-size: .85rem; display: block; }
-  .hora { font-size: .7rem; color: #57606a; display: block; text-align: right; margin-top: 2px; }
-  .sistema { align-self: center; font-size: .8rem; color: #1a7f37; font-style: italic; }
-  .error { align-self: center; font-size: .8rem; color: #cf222e; }
-  #barra { display: none; gap: 8px; padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom));
-           background: #fff; border-top: 1px solid #dfe2ea; }
-  #barra input { flex: 1; min-width: 0; }
+  body {
+    font-family: var(--texto); font-size: 16px; line-height: 1.45; color: var(--tinta);
+    background-color: var(--papel);
+    background-image:
+      linear-gradient(var(--cuadricula) 1px, transparent 1px),
+      linear-gradient(90deg, var(--cuadricula) 1px, transparent 1px);
+    background-size: 24px 24px;
+    display: flex; flex-direction: column;
+  }
+  button, input { font: inherit; }
+  :focus-visible { outline: 3px solid var(--tiza); outline-offset: 2px; }
+
+  /* ---------- Pantalla de entrada ---------- */
+  #pantalla-entrada { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px; }
+  .portada { max-width: 400px; width: 100%; margin: 0 auto; }
+  .portada h1 {
+    font-family: var(--titulos); font-weight: 700; font-size: clamp(2.6rem, 11vw, 3.4rem);
+    line-height: .95; letter-spacing: -0.02em; margin: 0 0 8px; color: var(--pizarra);
+  }
+  @media (prefers-color-scheme: dark) {
+    .portada h1 { color: var(--tiza); }
+    .boton-principal { background: var(--tiza); color: var(--pizarra); }
+    .enviar { background: var(--tiza); color: var(--pizarra); }
+  }
+  .portada h1 span { display: block; }
+  .portada p.lema { margin: 0 0 28px; color: var(--tinta-suave); }
+  .campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .campo label { font-weight: 700; font-size: .9rem; }
+  .campo input {
+    padding: 12px 14px; border: 2px solid var(--borde); border-radius: 10px;
+    background: var(--burbuja); color: var(--tinta);
+  }
+  .campo input:focus { border-color: var(--pizarra-2); outline: none; }
+  .boton-principal {
+    width: 100%; padding: 14px; border: 0; border-radius: 10px; cursor: pointer;
+    background: var(--pizarra); color: #fff; font-family: var(--titulos); font-weight: 700; font-size: 1.05rem;
+  }
+  .boton-principal:active { transform: translateY(1px); }
+  .aviso { color: var(--error); font-size: .9rem; min-height: 1.3em; margin-top: 10px; }
+  .pie { margin-top: 28px; font-size: .8rem; color: var(--tinta-suave); }
+
+  /* ---------- Pantalla de chat ---------- */
+  #pantalla-chat { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  header {
+    background: var(--pizarra); color: #fff; display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+    box-shadow: 0 2px 0 var(--pizarra-2);
+  }
+  .volver {
+    width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: #fff;
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .volver:hover { background: var(--pizarra-2); }
+  .cabecera-texto { flex: 1; min-width: 0; }
+  .cabecera-texto h2 {
+    margin: 0; font-family: var(--titulos); font-weight: 700; font-size: 1.15rem;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .estado { display: flex; align-items: center; gap: 6px; font-size: .8rem; opacity: .9; }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--off); flex: none; }
+  .punto.ok { background: var(--ok); }
+  .punto.espera { background: var(--espera); animation: latir 1.2s ease-in-out infinite; }
+  @keyframes latir { 50% { opacity: .35; } }
+  .reconectar {
+    border: 1px solid #ffffff66; background: transparent; color: #fff; border-radius: 999px;
+    padding: 6px 12px; font-size: .85rem; cursor: pointer; display: none;
+  }
+
+  main { flex: 1; overflow-y: auto; padding: 12px 12px 8px; min-height: 0; }
+  #mensajes { list-style: none; margin: 0 auto; padding: 0; max-width: 720px; display: flex; flex-direction: column; }
+  .separador {
+    align-self: center; margin: 14px 0 8px; padding: 3px 12px; border-radius: 999px;
+    background: var(--burbuja); border: 1px solid var(--borde); font-size: .75rem; color: var(--tinta-suave);
+  }
+  .sistema { align-self: center; margin: 6px 0; font-size: .8rem; color: var(--tinta-suave); }
+  .error-linea {
+    align-self: center; margin: 6px 0; font-size: .8rem; color: var(--error);
+    background: var(--burbuja); border: 1px solid var(--error); border-radius: 8px; padding: 4px 10px;
+  }
+  .vacio { text-align: center; color: var(--tinta-suave); margin-top: 30vh; font-size: .95rem; }
+
+  .fila { display: flex; align-items: flex-end; gap: 8px; margin-top: 2px; max-width: 86%; }
+  .fila.nuevo-grupo { margin-top: 10px; }
+  .fila.mia { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    font-family: var(--titulos); font-weight: 700; font-size: .85rem; color: #fff;
+  }
+  .avatar.oculto { visibility: hidden; }
+  .fila.mia .avatar { display: none; }
+  .burbuja {
+    background: var(--burbuja); border: 1px solid var(--borde); padding: 7px 11px 5px;
+    border-radius: 16px 16px 16px 4px; min-width: 64px; overflow-wrap: anywhere;
+  }
+  .fila.mia .burbuja {
+    background: var(--tiza); color: var(--tiza-texto); border-color: #e2cb5c;
+    border-radius: 16px 16px 4px 16px;
+  }
+  /* --tono lo calcula el script a partir del nombre: cada persona, su color. */
+  .avatar { background: hsl(var(--tono) 45% 42%); }
+  .emisor { display: block; font-weight: 700; font-size: .8rem; margin-bottom: 1px; color: hsl(var(--tono) 50% 36%); }
+  @media (prefers-color-scheme: dark) { .emisor { color: hsl(var(--tono) 65% 74%); } }
+  .hora { display: block; text-align: right; font-size: .7rem; opacity: .65; margin-top: 2px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .fila.entra { animation: entrar .18s ease-out; }
+    @keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
+  }
+
+  #barra {
+    display: flex; gap: 8px; align-items: center; padding: 8px 10px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    background: var(--burbuja); border-top: 1px solid var(--borde);
+  }
+  #barra input {
+    flex: 1; min-width: 0; padding: 11px 16px; border: 1px solid var(--borde); border-radius: 999px;
+    background: var(--papel); color: var(--tinta);
+  }
+  #barra input:focus { outline: none; border-color: var(--pizarra-2); }
+  .enviar {
+    width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; cursor: pointer;
+    background: var(--pizarra); color: var(--tiza); display: grid; place-items: center;
+  }
+  .enviar:disabled { background: var(--off); color: #fff; cursor: default; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>
 </head>
 <body>
-<header>
-  <h1 id="titulo">UDIT Chat</h1>
-  <div id="estado">Escribe tu nombre para entrar</div>
-</header>
 
-<main id="zona">
-  <form id="entrada">
-    <label>Tu nombre <input id="nombre" maxlength="40" autocomplete="nickname" required></label>
-    <label>Conversación <input id="conversacion" value="con-general" maxlength="60" required></label>
-    <button id="entrar">Entrar</button>
-    <div class="aviso" id="aviso"></div>
+<section id="pantalla-entrada">
+  <form class="portada" id="entrada" novalidate>
+    <h1><span>UDIT</span><span>Chat</span></h1>
+    <p class="lema">Habla con tu clase en tiempo real. Los mensajes se guardan, así que verás lo que se dijo antes de que entraras.</p>
+    <div class="campo">
+      <label for="nombre">Tu nombre</label>
+      <input id="nombre" maxlength="40" autocomplete="nickname" placeholder="Cómo te verán los demás">
+    </div>
+    <div class="campo">
+      <label for="conversacion">Conversación</label>
+      <input id="conversacion" value="con-general" maxlength="60" autocapitalize="off">
+    </div>
+    <button class="boton-principal" id="entrar">Entrar al chat</button>
+    <div class="aviso" id="aviso" role="alert"></div>
+    <p class="pie">PSP · 2.º DAM · servidor Java con hilos y MongoDB</p>
   </form>
-  <ul id="mensajes"></ul>
-</main>
+</section>
 
-<form id="barra">
-  <input id="texto" placeholder="Escribe un mensaje" maxlength="1000" autocomplete="off" enterkeyhint="send">
-  <button id="enviar">Enviar</button>
-</form>
+<section id="pantalla-chat">
+  <header>
+    <button class="volver" id="volver" aria-label="Salir de la conversación">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="cabecera-texto">
+      <h2 id="titulo">con-general</h2>
+      <div class="estado"><span class="punto" id="punto"></span><span id="estado" aria-live="polite">Conectando…</span></div>
+    </div>
+    <button class="reconectar" id="reconectar">Reconectar</button>
+  </header>
+
+  <main id="zona">
+    <ul id="mensajes" aria-live="polite"></ul>
+  </main>
+
+  <form id="barra">
+    <label for="texto" class="sr-only">Mensaje</label>
+    <input id="texto" placeholder="Escribe un mensaje" maxlength="1000" autocomplete="off" enterkeyhint="send">
+    <button class="enviar" id="enviar" aria-label="Enviar mensaje" disabled>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>
+    </button>
+  </form>
+</section>
 
 <script>
-  // Versión web del chat: hace lo mismo que la app Flutter, pero en el navegador del móvil.
+  // Versión web del chat: misma lógica que la app Flutter, en el navegador del móvil.
   // Se conecta al servidor Java de Render, que es quien guarda en MongoDB.
   const SERVIDOR = 'wss://udit-chat-nolan.onrender.com';
 
@@ -64,89 +217,200 @@
   let socket = null;
   let nombre = '';
   let conversacion = '';
-  const yaMostrados = new Set(); // ids ya pintados (historial + directo no se repiten)
+  let yaMostrados = new Set();     // ids pintados: historial + directo no se repiten
+  let ultimoEmisor = null;         // para agrupar mensajes seguidos de la misma persona
+  let ultimoDia = null;            // para poner separadores "Hoy", "Ayer"...
+  let relojEspera = null;
 
-  // Recordamos el nombre en este navegador (si el navegador lo permite).
   try { $('nombre').value = localStorage.getItem('udit-chat-nombre') || ''; } catch (e) {}
 
-  function hora(iso) {
-    const f = new Date(iso);
-    return isNaN(f) ? '' : f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  // ---------- Utilidades de presentación ----------
+
+  // Tono fijo (0-359) para cada nombre: la misma persona siempre tiene el mismo color.
+  function tonoDe(texto) {
+    let h = 0;
+    for (const c of texto) h = (h * 31 + c.codePointAt(0)) % 360;
+    return h;
   }
 
-  // textContent y no innerHTML: nadie puede colar HTML en un mensaje.
-  function linea(clase, texto) {
-    const li = document.createElement('li');
-    li.className = clase;
-    li.textContent = texto;
-    lista.appendChild(li);
-    bajar();
+  function inicial(texto) {
+    const c = [...texto.trim()][0] || '?';
+    return c.toUpperCase();
   }
 
-  function burbuja(m) {
-    const li = document.createElement('li');
-    li.className = 'burbuja' + (m.emisorId === nombre ? ' mia' : '');
-    if (m.emisorId !== nombre) {
-      const e = document.createElement('span');
-      e.className = 'emisor';
-      e.textContent = m.emisorId;
-      li.appendChild(e);
-    }
-    li.appendChild(document.createTextNode(m.texto));
-    const h = document.createElement('span');
-    h.className = 'hora';
-    h.textContent = hora(m.enviadoEn);
-    li.appendChild(h);
-    lista.appendChild(li);
-    bajar();
+  function hora(fecha) {
+    return fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function nombreDelDia(fecha) {
+    const hoy = new Date();
+    const ayer = new Date(); ayer.setDate(hoy.getDate() - 1);
+    if (fecha.toDateString() === hoy.toDateString()) return 'Hoy';
+    if (fecha.toDateString() === ayer.toDateString()) return 'Ayer';
+    return fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+
+  function cercaDelFinal() {
+    const z = $('zona');
+    return z.scrollHeight - z.scrollTop - z.clientHeight < 120;
   }
 
   function bajar() { $('zona').scrollTop = $('zona').scrollHeight; }
 
-  function conectar() {
-    $('estado').textContent = 'Conectando... (si el servidor dormía, puede tardar hasta un minuto)';
-    $('enviar').disabled = true;
-    socket = new WebSocket(SERVIDOR);
+  function quitarVacio() {
+    const v = lista.querySelector('.vacio');
+    if (v) v.remove();
+  }
 
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ evento: 'UNIRSE', conversacionId: conversacion, usuarioId: nombre }));
-      $('estado').textContent = 'Conectado como ' + nombre;
-      $('enviar').disabled = false;
+  // textContent y no innerHTML: nadie puede colar HTML en un mensaje.
+  function lineaSistema(clase, texto) {
+    const li = document.createElement('li');
+    li.className = clase;
+    li.textContent = texto;
+    lista.appendChild(li);
+    ultimoEmisor = null;
+    bajar();
+  }
+
+  function pintarMensaje(m, animar) {
+    quitarVacio();
+    const pegado = cercaDelFinal();
+    const fecha = new Date(m.enviadoEn);
+    const valida = !isNaN(fecha);
+
+    if (valida && fecha.toDateString() !== ultimoDia) {
+      ultimoDia = fecha.toDateString();
+      lineaSistema('separador', nombreDelDia(fecha));
+    }
+
+    const mio = m.emisorId === nombre;
+    const nuevoGrupo = m.emisorId !== ultimoEmisor;
+    ultimoEmisor = m.emisorId;
+
+    const fila = document.createElement('li');
+    fila.className = 'fila' + (mio ? ' mia' : '') + (nuevoGrupo ? ' nuevo-grupo' : '') + (animar ? ' entra' : '');
+
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar' + (nuevoGrupo ? '' : ' oculto');
+    avatar.style.setProperty('--tono', tonoDe(m.emisorId));
+    avatar.textContent = inicial(m.emisorId);
+    avatar.setAttribute('aria-hidden', 'true');
+    fila.appendChild(avatar);
+
+    const burbuja = document.createElement('div');
+    burbuja.className = 'burbuja';
+    if (!mio && nuevoGrupo) {
+      const e = document.createElement('span');
+      e.className = 'emisor';
+      e.style.setProperty('--tono', tonoDe(m.emisorId));
+      e.textContent = m.emisorId;
+      burbuja.appendChild(e);
+    }
+    burbuja.appendChild(document.createTextNode(m.texto));
+    const h = document.createElement('span');
+    h.className = 'hora';
+    h.textContent = valida ? hora(fecha) : '';
+    burbuja.appendChild(h);
+    fila.appendChild(burbuja);
+
+    lista.appendChild(fila);
+    if (pegado || mio) bajar();
+  }
+
+  function ponerEstado(tipo, texto) {
+    $('punto').className = 'punto ' + tipo;
+    $('estado').textContent = texto;
+    $('reconectar').style.display = tipo === '' ? 'inline-block' : 'none';
+    $('enviar').disabled = tipo !== 'ok';
+  }
+
+  // ---------- Conexión ----------
+
+  function conectar() {
+    clearInterval(relojEspera);
+    const inicio = Date.now();
+    ponerEstado('espera', 'Conectando…');
+    // Render duerme el servidor si nadie lo usa: avisamos de cuánto llevamos esperando.
+    relojEspera = setInterval(() => {
+      const s = Math.round((Date.now() - inicio) / 1000);
+      if (s >= 5) ponerEstado('espera', `Despertando el servidor… ${s} s`);
+    }, 1000);
+
+    const ws = new WebSocket(SERVIDOR);
+    socket = ws;
+    let recibidoAlgo = false;
+
+    ws.onopen = () => {
+      clearInterval(relojEspera);
+      ws.send(JSON.stringify({ evento: 'UNIRSE', conversacionId: conversacion, usuarioId: nombre }));
+      ponerEstado('ok', 'En línea como ' + nombre);
+      // Si en un momento no llega nada, la conversación está vacía.
+      setTimeout(() => {
+        if (socket === ws && !lista.querySelector('.fila')) {
+          quitarVacio();
+          const li = document.createElement('li');
+          li.className = 'vacio';
+          li.textContent = 'Aún no hay mensajes aquí. Escribe el primero.';
+          lista.appendChild(li);
+        }
+      }, 1500);
       $('texto').focus();
     };
 
-    socket.onmessage = (e) => {
+    ws.onmessage = (e) => {
       let datos;
       try { datos = JSON.parse(e.data); } catch (err) { return; }
       if (datos.evento === 'MENSAJE' && datos.mensaje) {
         if (yaMostrados.has(datos.mensaje.id)) return;
         yaMostrados.add(datos.mensaje.id);
-        burbuja(datos.mensaje);
+        pintarMensaje(datos.mensaje, recibidoAlgo);
       } else if (datos.evento === 'UNIDO') {
-        linea('sistema', 'Has entrado en ' + datos.conversacionId);
+        recibidoAlgo = false;
+        // El historial llega justo después de UNIDO; a partir de un momento, lo nuevo se anima.
+        setTimeout(() => { recibidoAlgo = true; }, 600);
       } else if (datos.evento === 'ERROR') {
-        linea('error', datos.codigo + ': ' + datos.mensaje);
+        lineaSistema('error-linea', datos.mensaje || datos.codigo);
       }
     };
 
-    socket.onclose = () => {
+    ws.onclose = () => {
+      clearInterval(relojEspera);
+      if (socket !== ws) return; // cerrado a propósito al salir o reconectar
       socket = null;
-      $('enviar').disabled = true;
-      $('estado').textContent = 'Desconectado. Toca aquí para reconectar.';
+      ponerEstado('', 'Sin conexión');
     };
   }
 
-  $('estado').addEventListener('click', () => { if (!socket && nombre) conectar(); });
-
-  $('entrada').addEventListener('submit', (e) => {
-    e.preventDefault();
+  function entrar() {
     nombre = $('nombre').value.trim();
     conversacion = $('conversacion').value.trim();
-    if (!nombre || !conversacion) { $('aviso').textContent = 'Rellena nombre y conversación'; return; }
+    if (!nombre) { $('aviso').textContent = 'Escribe tu nombre para que los demás sepan quién eres.'; $('nombre').focus(); return; }
+    if (!conversacion) { $('aviso').textContent = 'Escribe el nombre de la conversación.'; $('conversacion').focus(); return; }
+    $('aviso').textContent = '';
     try { localStorage.setItem('udit-chat-nombre', nombre); } catch (err) {}
-    $('entrada').style.display = 'none';
-    $('barra').style.display = 'flex';
+
+    lista.textContent = '';
+    yaMostrados = new Set(); ultimoEmisor = null; ultimoDia = null;
     $('titulo').textContent = conversacion;
+    $('pantalla-entrada').style.display = 'none';
+    $('pantalla-chat').style.display = 'flex';
+    conectar();
+  }
+
+  function salir() {
+    const ws = socket;
+    socket = null;
+    clearInterval(relojEspera);
+    if (ws) ws.close();
+    $('pantalla-chat').style.display = 'none';
+    $('pantalla-entrada').style.display = 'flex';
+  }
+
+  $('entrada').addEventListener('submit', (e) => { e.preventDefault(); entrar(); });
+  $('nombre').addEventListener('input', () => { $('aviso').textContent = ''; });
+  $('volver').addEventListener('click', salir);
+  $('reconectar').addEventListener('click', () => {
+    yaMostrados = new Set(); ultimoEmisor = null; ultimoDia = null; lista.textContent = '';
     conectar();
   });
 
@@ -156,6 +420,7 @@
     if (!socket || socket.readyState !== WebSocket.OPEN || texto.trim() === '') return;
     socket.send(JSON.stringify({ evento: 'ENVIAR', conversacionId: conversacion, texto }));
     $('texto').value = '';
+    $('texto').focus();
   });
 </script>
 </body>
