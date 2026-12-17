@@ -1,0 +1,112 @@
+# Comprobaciones automáticas en GitHub (pestaña "Actions"):
+#  - servidor: compila el servidor Java y pasa `mvn test`.
+#  - app: analiza el código Flutter, pasa `flutter test` y genera el APK release.
+#  - release: al subir una etiqueta v* (p. ej. v1.1.0) publica el APK en "Releases".
+#  - web: publica la app Flutter compilada para web en GitHub Pages (demostración).
+# Así el APK se compila en los servidores de GitHub y no depende del PC de nadie.
+name: Entrega
+
+on:
+  push:
+    branches: [mi-chat]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+env:
+  SERVIDOR: wss://udit-chat-nolan.onrender.com
+
+jobs:
+  servidor:
+    name: Servidor Java (mvn test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: chat
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: mvn -B test
+
+  app:
+    name: App Flutter (tests y APK)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release --dart-define=SERVIDOR=${{ env.SERVIDOR }}
+      - run: cp build/app/outputs/flutter-apk/app-release.apk udit-chat.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: udit-chat-apk
+          path: app/udit-chat.apk
+
+  release:
+    name: Publicar APK en Releases
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [servidor, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: udit-chat-apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: udit-chat.apk
+          body: |
+            APK de la app Flutter del chat UDIT (release). Se conecta a ${{ env.SERVIDOR }}.
+            Si Android dice "Aplicación no instalada", desinstala antes cualquier versión anterior de UDIT Chat.
+
+  web:
+    name: Compilar la versión web
+    # Solo desde la rama principal (GitHub Pages no admite publicar desde etiquetas).
+    if: github.ref == 'refs/heads/mi-chat' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # La carpeta web/ no está en el repositorio: se genera aquí (no toca lib/ ni test/).
+      - run: flutter create --platforms=web --project-name udit_chat .
+      - run: flutter build web --release --base-href /${{ github.event.repository.name }}/ --dart-define=SERVIDOR=${{ env.SERVIDOR }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/build/web
+
+  pages:
+    name: Publicar en GitHub Pages
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
